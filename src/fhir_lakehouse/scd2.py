@@ -1,51 +1,93 @@
 from pyspark.sql import functions as F
 from pyspark.sql.window import Window
-from delta.tables import DeltaTable
 
 def add_change_hash(df, payload_col="payload_json"):
-    return df.withColumn("hash_diff", F.sha2(F.coalesce(F.col(payload_col), F.lit("")), 256))
-
-def latest_per_resource(df):
-    w = Window.partitionBy("resource_id").orderBy(
-        F.col("last_updated").desc_nulls_last(),
-        F.col("version_id").desc_nulls_last()
+    return df.withColumn(
+        "hash_diff",
+        F.sha2(F.coalesce(F.col(payload_col), F.lit("")), 256)
     )
-    return (add_change_hash(df)
-            .filter(F.col("resource_id").isNotNull())
-            .withColumn("_rn", F.row_number().over(w))
-            .filter(F.col("_rn") == 1)
-            .drop("_rn")
-            .withColumn("valid_from", F.coalesce(F.to_timestamp("last_updated"), F.current_timestamp()))
-            .withColumn("valid_to", F.lit(None).cast("timestamp"))
-            .withColumn("is_current", F.lit(True)))
 
 def apply_scd2(spark, incoming_df, target_table):
     """
-    Maintain one current row per resource_id and retain changed prior versions.
-    A content-hash change closes the old current row and inserts a new current row.
+    Build a Type 2 history from every distinct FHIR resource version.
+
+    FHIR version_id is the preferred version key. When it is unavailable,
+    last_updated + payload hash is used as a deterministic fallback.
+    Existing Silver history is combined with incoming rows so reruns are
+    idempotent and intermediate versions in the incoming batch are retained.
     """
-    incoming = latest_per_resource(incoming_df)
-    if not spark.catalog.tableExists(target_table):
-        incoming.write.format("delta").mode("overwrite").saveAsTable(target_table)
-        return incoming.count()
+    incoming = add_change_hash(
+        incoming_df.filter(F.col("resource_id").isNotNull())
+    )
 
-    delta_target = DeltaTable.forName(spark, target_table)
-    (delta_target.alias("t")
-        .merge(incoming.alias("s"),
-               "t.resource_id = s.resource_id AND t.is_current = true")
-        .whenMatchedUpdate(
-            condition="NOT (t.hash_diff <=> s.hash_diff)",
-            set={"valid_to": "current_timestamp()", "is_current": "false"}
+    if spark.catalog.tableExists(target_table):
+        existing = spark.table(target_table)
+        combined = existing.unionByName(incoming, allowMissingColumns=True)
+    else:
+        combined = incoming
+
+    combined = add_change_hash(combined)
+
+    version_key = F.when(
+        F.col("version_id").isNotNull(),
+        F.concat(F.lit("version:"), F.col("version_id").cast("string"))
+    ).otherwise(
+        F.concat(
+            F.lit("fallback:"),
+            F.coalesce(F.col("last_updated").cast("string"), F.lit("")),
+            F.lit(":"),
+            F.col("hash_diff")
         )
-        .execute())
+    )
 
-    current = (spark.table(target_table)
-               .filter(F.col("is_current") == True)
-               .select("resource_id", "hash_diff"))
-    new_versions = (incoming.alias("s")
-                    .join(current.alias("c"),
-                          (F.col("s.resource_id") == F.col("c.resource_id")) &
-                          (F.col("s.hash_diff") == F.col("c.hash_diff")),
-                          "left_anti"))
-    new_versions.write.format("delta").mode("append").saveAsTable(target_table)
-    return new_versions.count()
+    combined = combined.withColumn("_version_key", version_key)
+
+    # Keep one row for each resource/version, preferring the most recently
+    # ingested copy when the same FHIR version is encountered again.
+    dedupe_window = Window.partitionBy("resource_id", "_version_key").orderBy(
+        F.col("saved_timestamp").desc_nulls_last(),
+        F.col("load_date").desc_nulls_last()
+    )
+    combined = (
+        combined
+        .withColumn("_dedupe_rank", F.row_number().over(dedupe_window))
+        .filter(F.col("_dedupe_rank") == 1)
+        .drop("_dedupe_rank", "_version_key")
+    )
+
+    # Establish the full timeline for each resource.
+    event_time = F.coalesce(
+        F.to_timestamp("last_updated"),
+        F.col("valid_from").cast("timestamp"),
+        F.to_timestamp("saved_timestamp"),
+        F.current_timestamp()
+    )
+    combined = combined.withColumn("_event_time", event_time)
+
+    timeline = Window.partitionBy("resource_id").orderBy(
+        F.col("_event_time").asc(),
+        F.col("version_id").asc_nulls_first(),
+        F.col("hash_diff").asc()
+    )
+
+    next_version = F.lead("_event_time").over(timeline)
+    current_rank = F.row_number().over(
+        Window.partitionBy("resource_id").orderBy(
+            F.col("_event_time").desc(),
+            F.col("version_id").desc_nulls_last(),
+            F.col("hash_diff").desc()
+        )
+    )
+
+    result = (
+        combined
+        .withColumn("valid_from", F.col("_event_time"))
+        .withColumn("valid_to", next_version)
+        .withColumn("is_current", current_rank == 1)
+        .drop("_event_time")
+    )
+
+    result.write.format("delta").mode("overwrite") \
+        .option("overwriteSchema", "true").saveAsTable(target_table)
+
+    return result.count()

@@ -142,14 +142,14 @@ These counts show that the inspected Bronze snapshot had one row per resource ID
 ├── src/
 │   └── fhir_lakehouse/
 └── docs/
-    └── Screenshot 2026-12-11 084252.png
+    └── pipeline_successful.png
 ```
 
 ## Execution evidence
 
 The notebooks and `PL_FHIR_Medallion_Incremental` pipeline were successfully executed in Microsoft Fabric.
 
-[View the uploaded Fabric execution screenshot](docs/Screenshot%202026-12-11%20084252.png)
+[View the uploaded Fabric execution screenshot](docs/pipeline_successful.png)
 
 SQL validation queries are available in `sql/validation_queries.sql`.
 

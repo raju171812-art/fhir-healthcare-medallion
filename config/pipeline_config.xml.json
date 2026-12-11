@@ -1,1 +1,20 @@
 
+
+{
+  "xml": {
+    "enabled": true,
+    "file_extension": ".xml",
+    "encoding": "utf-8",
+    "root_element": "Bundle",
+    "resource_types": [
+      "Patient",
+      "Encounter",
+      "Observation",
+      "Condition"
+    ]
+  },
+  "paths": {
+    "raw_xml_root_fs": "/lakehouse/default/Files/raw/fhir_xml",
+    "raw_xml_root_spark": "Files/raw/fhir_xml"
+  }
+}

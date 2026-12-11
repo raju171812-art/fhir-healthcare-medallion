@@ -27,6 +27,8 @@ def apply_scd2(spark, incoming_df, target_table):
         combined = incoming
 
     combined = add_change_hash(combined)
+    if "valid_from" not in combined.columns:
+        combined = combined.withColumn("valid_from", F.lit(None).cast("timestamp"))
 
     version_key = F.when(
         F.col("version_id").isNotNull(),

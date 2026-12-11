@@ -1,0 +1,31 @@
+{
+  "fhir": {
+    "base_url": "https://hapi.fhir.org/baseR4",
+    "page_size": 100,
+    "max_pages_per_window": 25,
+    "timeout_seconds": 60,
+    "max_retries": 5,
+    "backoff_seconds": 2.0,
+    "sort": "_lastUpdated",
+    "trust_env": true
+  },
+  "resources": [
+    "Patient",
+    "Encounter",
+    "Observation",
+    "Condition"
+  ],
+  "window": {
+    "default_num_days": 3
+  },
+  "paths": {
+    "raw_root_fs": "/lakehouse/default/Files/raw/fhir",
+    "raw_root_spark": "Files/raw/fhir"
+  },
+  "tables": {
+    "bronze_prefix": "fhir_bronze_",
+    "silver_prefix": "fhir_silver_",
+    "gold_prefix": "fhir_gold_",
+    "meta_prefix": "fhir_meta_"
+  }
+}

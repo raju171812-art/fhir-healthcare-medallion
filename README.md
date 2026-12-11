@@ -122,23 +122,35 @@ Observed Bronze counts at the time of validation:
 These counts show that the inspected Bronze snapshot had one row per resource ID. They do **not** demonstrate multiple historical versions per resource. The SCD Type 2 code path is implemented, but historical version retention still requires a test with repeated resource IDs and changed business content.
 
 ## Repository contents
-
-The Fabric source files, notebooks, pipeline definition, configuration (with secrets excluded), SQL validation scripts, and execution screenshots should be added to this repository as the submission package is assembled.
-
-Suggested final layout:
+## Repository Structure
 
 ```text
 .
 ├── README.md
 ├── config/
+│   ├── pipeline_config.json
+│   └── pipeline_config.xml.json
 ├── notebooks/
+│   ├── 00_init_metadata.ipynb
+│   ├── 01_ingest_raw_bronze.ipynb
+│   ├── 02_transform_silver.ipynb
+│   ├── 03_build_gold.ipynb
+│   └── 04_validate_and_explore.ipynb
 ├── pipelines/
+│   └── PL_FHIR_Medallion_Incremental.json
+├── sql/
+│   └── validation_queries.sql
 ├── src/
 │   └── fhir_lakehouse/
-├── sql/
 └── docs/
     └── screenshots/
 ```
+
+## Execution Evidence
+
+The notebooks and `PL_FHIR_Medallion_Incremental` pipeline were successfully executed in Microsoft Fabric. Execution screenshots are available in `docs/screenshots/`.
+
+SQL validation queries are available in `sql/validation_queries.sql`.
 
 ## Setup and execution
 

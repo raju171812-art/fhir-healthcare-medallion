@@ -31,8 +31,10 @@ Bronze Delta tables
 Silver transformation and SCD Type 2 merge
       |
       v
-Gold analytics tables / SQL views
+Gold current-state Delta tables
 ```
+
+The Gold build selects current records from the Silver tables (`is_current = true`) and writes them to Gold Delta tables. It does not currently build a dimensional fact/dimension model or SQL views.
 
 ## Technology
 
@@ -66,8 +68,6 @@ Table prefixes:
 
 ## Pipeline orchestration
 
-## Pipeline Orchestration
-
 The project uses a Microsoft Fabric Data Pipeline named `PL_FHIR_Medallion_Incremental` to orchestrate the end-to-end FHIR medallion workflow.
 
 Pipeline execution sequence:
@@ -76,7 +76,7 @@ Pipeline execution sequence:
 2. **For Each Resource** – Iterates through Patient, Encounter, Observation, and Condition.
 3. **Ingest** – Fetches FHIR data from the HAPI FHIR R4 API and processes Raw and Bronze ingestion.
 4. **Silver** – Applies transformations and SCD Type 2 processing for each resource.
-5. **Build Gold** – Builds Gold tables after all resource processing completes successfully.
+5. **Build Gold** – Builds Gold current-state tables after all resource processing completes successfully.
 
 The pipeline uses sequential resource processing and includes retry and timeout policies for notebook activities.
 
@@ -97,7 +97,7 @@ The implementation modules are maintained under `src/fhir_lakehouse/` in the Lak
 - `bronze.py` — Bronze processing
 - `silver.py` — Silver transformations
 - `scd2.py` — reusable Delta SCD Type 2 merge
-- `gold.py` — Gold layer construction
+- `gold.py` — Gold current-state table construction
 - `meta.py` — metadata/control tables
 - `runner.py` — pipeline execution orchestration
 
@@ -121,8 +121,7 @@ Observed Bronze counts at the time of validation:
 
 These counts show that the inspected Bronze snapshot had one row per resource ID. They do **not** demonstrate multiple historical versions per resource. The SCD Type 2 code path is implemented, but historical version retention still requires a test with repeated resource IDs and changed business content.
 
-## Repository contents
-## Repository Structure
+## Repository structure
 
 ```text
 .
@@ -143,12 +142,14 @@ These counts show that the inspected Bronze snapshot had one row per resource ID
 ├── src/
 │   └── fhir_lakehouse/
 └── docs/
-    └── screenshots/
+    └── Screenshot 2026-12-11 084252.png
 ```
 
-## Execution Evidence
+## Execution evidence
 
-The notebooks and `PL_FHIR_Medallion_Incremental` pipeline were successfully executed in Microsoft Fabric. Execution screenshots are available in `docs/screenshots/`.
+The notebooks and `PL_FHIR_Medallion_Incremental` pipeline were successfully executed in Microsoft Fabric.
+
+[View the uploaded Fabric execution screenshot](docs/Screenshot%202026-12-11%20084252.png)
 
 SQL validation queries are available in `sql/validation_queries.sql`.
 

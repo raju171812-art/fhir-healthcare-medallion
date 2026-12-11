@@ -1,0 +1,172 @@
+{
+    "name": "PL_FHIR_Medallion_Incremental",
+    "objectId": "5c181942-6bc6-4731-ada3-59efd6682139",
+    "properties": {
+        "activities": [
+            {
+                "name": "Init metadata",
+                "type": "TridentNotebook",
+                "dependsOn": [],
+                "policy": {
+                    "timeout": "0.02:00:00",
+                    "retry": 3,
+                    "retryIntervalInSeconds": 120,
+                    "secureOutput": false,
+                    "secureInput": false
+                },
+                "typeProperties": {
+                    "notebookId": "810ef5ed-3c11-4cd6-b045-1ec9eecd42b5",
+                    "workspaceId": "5df9d754-f4b2-458c-8e27-fc8cd11c2900",
+                    "parameters": {
+                        "code_root": {
+                            "value": "/lakehouse/default/Files/code",
+                            "type": "string"
+                        }
+                    }
+                }
+            },
+            {
+                "name": "For Each Resource",
+                "type": "ForEach",
+                "dependsOn": [
+                    {
+                        "activity": "Init metadata",
+                        "dependencyConditions": [
+                            "Succeeded"
+                        ]
+                    }
+                ],
+                "typeProperties": {
+                    "items": {
+                        "value": "@createArray('Patient','Encounter','Observation','Condition')",
+                        "type": "Expression"
+                    },
+                    "isSequential": true,
+                    "activities": [
+                        {
+                            "name": "Ingest",
+                            "type": "TridentNotebook",
+                            "dependsOn": [],
+                            "policy": {
+                                "timeout": "0.02:00:00",
+                                "retry": 3,
+                                "retryIntervalInSeconds": 120,
+                                "secureOutput": false,
+                                "secureInput": false
+                            },
+                            "typeProperties": {
+                                "notebookId": "87c85eee-e30a-4e9e-a407-4b1dd0e04ef7",
+                                "workspaceId": "5df9d754-f4b2-458c-8e27-fc8cd11c2900",
+                                "parameters": {
+                                    "code_root": {
+                                        "value": "/lakehouse/default/Files/code",
+                                        "type": "string"
+                                    },
+                                    "resource": {
+                                        "value": {
+                                            "value": "@item()",
+                                            "type": "Expression"
+                                        },
+                                        "type": "string"
+                                    },
+                                    "run_id": {
+                                        "value": {
+                                            "value": "@pipeline().RunId",
+                                            "type": "Expression"
+                                        },
+                                        "type": "string"
+                                    },
+                                    "num_days": {
+                                        "value": "3",
+                                        "type": "int"
+                                    }
+                                }
+                            }
+                        },
+                        {
+                            "name": "Silver",
+                            "type": "TridentNotebook",
+                            "dependsOn": [
+                                {
+                                    "activity": "Ingest",
+                                    "dependencyConditions": [
+                                        "Succeeded"
+                                    ]
+                                }
+                            ],
+                            "policy": {
+                                "timeout": "0.02:00:00",
+                                "retry": 3,
+                                "retryIntervalInSeconds": 120,
+                                "secureOutput": false,
+                                "secureInput": false
+                            },
+                            "typeProperties": {
+                                "notebookId": "3913e8df-e33c-49e0-9289-2b8280a3e506",
+                                "workspaceId": "5df9d754-f4b2-458c-8e27-fc8cd11c2900",
+                                "parameters": {
+                                    "code_root": {
+                                        "value": "/lakehouse/default/Files/code",
+                                        "type": "string"
+                                    },
+                                    "resource": {
+                                        "value": {
+                                            "value": "@item()",
+                                            "type": "Expression"
+                                        },
+                                        "type": "string"
+                                    },
+                                    "run_id": {
+                                        "value": {
+                                            "value": "@pipeline().RunId",
+                                            "type": "Expression"
+                                        },
+                                        "type": "string"
+                                    }
+                                }
+                            }
+                        }
+                    ]
+                }
+            },
+            {
+                "name": "Build Gold",
+                "type": "TridentNotebook",
+                "dependsOn": [
+                    {
+                        "activity": "For Each Resource",
+                        "dependencyConditions": [
+                            "Succeeded"
+                        ]
+                    }
+                ],
+                "policy": {
+                    "timeout": "0.02:00:00",
+                    "retry": 3,
+                    "retryIntervalInSeconds": 120,
+                    "secureOutput": false,
+                    "secureInput": false
+                },
+                "typeProperties": {
+                    "notebookId": "329e6bf4-b3b3-426e-882f-b7904cfdd482",
+                    "workspaceId": "5df9d754-f4b2-458c-8e27-fc8cd11c2900",
+                    "parameters": {
+                        "code_root": {
+                            "value": "/lakehouse/default/Files/code",
+                            "type": "string"
+                        },
+                        "run_id": {
+                            "value": {
+                                "value": "@pipeline().RunId",
+                                "type": "Expression"
+                            },
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        ],
+        "lastModifiedByObjectId": "62e041fb-01c0-446f-88aa-97c1d981b0a7",
+        "lastPublishTime": "2026-12-11T02:38:40Z"
+    }
+}

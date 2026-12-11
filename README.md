@@ -66,15 +66,25 @@ Table prefixes:
 
 ## Pipeline orchestration
 
-The Fabric pipeline is named `PL_FHIR_Medallion_Incremental`. It:
+## Pipeline Orchestration
 
-1. Initializes metadata/control tables.
-2. Iterates over Patient, Encounter, Observation, and Condition sequentially.
-3. Runs ingestion for each resource.
-4. Runs Silver processing after that resource's ingestion succeeds.
-5. Builds Gold after all resource iterations succeed.
+The project uses a Microsoft Fabric Data Pipeline named `PL_FHIR_Medallion_Incremental` to orchestrate the end-to-end FHIR medallion workflow.
 
-The pipeline passes a three-day ingestion window and uses the pipeline run ID to associate processing with a run.
+Pipeline execution sequence:
+
+1. **Init metadata** – Initializes the control and metadata tables.
+2. **For Each Resource** – Iterates through Patient, Encounter, Observation, and Condition.
+3. **Ingest** – Fetches FHIR data from the HAPI FHIR R4 API and processes Raw and Bronze ingestion.
+4. **Silver** – Applies transformations and SCD Type 2 processing for each resource.
+5. **Build Gold** – Builds Gold tables after all resource processing completes successfully.
+
+The pipeline uses sequential resource processing and includes retry and timeout policies for notebook activities.
+
+The exported pipeline definition is available at:
+
+`pipelines/PL_FHIR_Medallion_Incremental.json`
+
+**Execution status:** The notebooks and Fabric pipeline have been executed successfully in Microsoft Fabric.
 
 ## Python source modules
 
